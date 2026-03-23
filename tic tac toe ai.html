@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pro Tic Tac Toe</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0;
+      height: 100%; width: 100%;
+      background: radial-gradient(circle at top, #0f2027, #203a43, #2c5364);
+      font-family: 'Poppins', sans-serif;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: #fff;
+    }
+
+    h1 {
+      font-size: 3rem;
+      color: #00ffd9;
+      text-shadow: 0 0 15px #00ffd955;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.05);
+      border-radius: 15px;
+      padding: 30px 40px;
+      backdrop-filter: blur(10px);
+      text-align: center;
+      margin: 20px;
+    }
+
+    .panel p {
+      font-size: 1.2rem;
+      margin-bottom: 20px;
+    }
+
+    .btn, select {
+      padding: 12px 35px;
+      margin: 10px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 30px;
+      background: linear-gradient(135deg, #00ffd9, #00ffa1);
+      color: #003c52;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,255,217,0.3);
+      transition: all 0.3s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(0,255,217,0.5);
+    }
+
+    #game {
+      display: none;
+      grid-template-columns: repeat(3, minmax(80px, 100px));
+      gap: 15px;
+      margin: 30px auto;
+    }
+
+    .cell {
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      font-weight: bold;
+      cursor: pointer;
+      aspect-ratio: 1/1;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .cell:hover:not(.disabled) {
+      background: rgba(255,255,255,0.2);
+      transform: scale(1.05);
+    }
+
+    .cell.disabled {
+      pointer-events: none;
+      opacity: 0.8;
+    }
+
+    .highlight {
+      background: #00ffd9 !important;
+      color: #003c52 !important;
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { box-shadow: 0 0 15px #00ffd955; }
+      to { box-shadow: 0 0 30px #00ffd9aa; }
+    }
+
+    #status {
+      font-size: 1.5rem;
+      margin: 20px 0;
+      text-shadow: 0 0 10px #00ffd955;
+    }
+
+    #restart, #score {
+      display: none;
+    }
+
+    #score {
+      font-size: 1.1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Pro Tic Tac Toe</h1>
+
+  <div id="selection" class="panel">
+    <p>Select Game Mode:</p>
+    <button class="btn" onclick="chooseMode('pvp')">Player vs Player</button>
+    <button class="btn" onclick="chooseMode('pve')">Player vs AI</button>
+  </div>
+
+  <div id="ai-options" class="panel" style="display:none;">
+    <p>Pick Symbol & Difficulty:</p>
+    <label>Symbol:
+      <select id="playerSymbol">
+        <option value="X">X</option>
+        <option value="O">O</option>
+      </select>
+    </label>
+    <label>Difficulty:
+      <select id="difficulty">
+        <option value="easy">Easy</option>
+        <option value="normal">Normal</option>
+        <option value="impossible" selected>Impossible</option>
+      </select>
+    </label>
+    <br><br>
+    <button class="btn" onclick="startGame()">Start Game</button>
+  </div>
+
+  <div id="game">
+    <div class="cell" data-index="0"></div>
+    <div class="cell" data-index="1"></div>
+    <div class="cell" data-index="2"></div>
+    <div class="cell" data-index="3"></div>
+    <div class="cell" data-index="4"></div>
+    <div class="cell" data-index="5"></div>
+    <div class="cell" data-index="6"></div>
+    <div class="cell" data-index="7"></div>
+    <div class="cell" data-index="8"></div>
+  </div>
+
+  <p id="status"></p>
+  <button class="btn" id="restart" onclick="restartGame()">Restart</button>
+  <p id="score"><span id="label1">You</span>: <span id="score1">0</span> | <span id="label2">AI</span>: <span id="score2">0</span></p>
+
+  <audio id="clickSound" src="https://assets.mixkit.co/sfx/preview/mixkit-game-click-1114.mp3"></audio>
+
+  <script>
+    const cells = document.querySelectorAll('.cell');
+    const statusEl = document.getElementById('status');
+    const restartBtn = document.getElementById('restart');
+    const scorePanel = document.getElementById('score');
+    const label1 = document.getElementById('label1');
+    const label2 = document.getElementById('label2');
+    const score1El = document.getElementById('score1');
+    const score2El = document.getElementById('score2');
+    const clickSound = document.getElementById('clickSound');
+
+    let board = Array(9).fill('');
+    let mode = '';
+    let playerSymbol = 'X', aiSymbol = 'O';
+    let scores = { p1: 0, p2: 0 };
+    let playing = true;
+    let turn = 'X';
+
+    function playClick() {
+      clickSound.currentTime = 0; clickSound.play();
+    }
+
+    function chooseMode(m) {
+      mode = m;
+      document.getElementById('selection').style.display = 'none';
+      if (mode === 'pve') {
+        document.getElementById('ai-options').style.display = 'block';
+      } else {
+        label1.textContent = 'X';
+        label2.textContent = 'O';
+        startGame();
+      }
+    }
+
+    function startGame() {
+      if (mode === 'pve') {
+        playerSymbol = document.getElementById('playerSymbol').value;
+        aiSymbol = playerSymbol === 'X' ? 'O' : 'X';
+        label1.textContent = 'You';
+        label2.textContent = 'AI';
+      }
+      document.getElementById('ai-options').style.display = 'none';
+      document.getElementById('game').style.display = 'grid';
+      restartBtn.style.display = 'inline-block';
+      scorePanel.style.display = 'block';
+      reset();
+      if (mode === 'pve' && aiSymbol === 'X') aiTurn();
+    }
+
+    function reset() {
+      board.fill(''); turn = 'X'; playing = true;
+      cells.forEach(c => {
+        c.textContent = '';
+        c.className = 'cell';
+      });
+      statusEl.textContent = `${turn}'s turn`;
+      statusEl.style.display = 'block';
+    }
+
+    function restartGame() {
+      reset();
+      if (mode === 'pve' && aiSymbol === 'X') aiTurn();
+    }
+
+    cells.forEach(cell => cell.onclick = () => handleClick(cell));
+
+    function handleClick(cell) {
+      const idx = cell.dataset.index;
+      if (!playing || board[idx]) return;
+      if (mode === 'pve' && turn !== playerSymbol) return;
+
+      board[idx] = turn;
+      cell.textContent = turn;
+      cell.classList.add('disabled');
+      playClick();
+
+      if (checkEnd()) return;
+
+      turn = turn === 'X' ? 'O' : 'X';
+      statusEl.textContent = `${turn}'s turn`;
+
+      if (mode === 'pve' && turn === aiSymbol) setTimeout(aiTurn, 300);
+    }
+
+    function checkEnd() {
+      const winCombos = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      const win = winCombos.find(w => w.every(i => board[i] === turn));
+      if (win) {
+        win.forEach(i => cells[i].classList.add('highlight'));
+        if (mode === 'pve') {
+          if (turn === playerSymbol) {
+            statusEl.textContent = 'You win! 🎉'; scores.p1++;
+          } else {
+            statusEl.textContent = 'AI wins! 🤖'; scores.p2++;
+          }
+        } else {
+          statusEl.textContent = `${turn} wins! 🎉`;
+          if (turn === 'X') scores.p1++; else scores.p2++;
+        }
+        score1El.textContent = scores.p1;
+        score2El.textContent = scores.p2;
+        playing = false; return true;
+      }
+      if (!board.includes('')) {
+        statusEl.textContent = "It's a draw!";
+        playing = false; return true;
+      }
+      return false;
+    }
+
+    function aiTurn() {
+      if (!playing) return;
+      const diff = document.getElementById('difficulty').value;
+      let idx;
+      if (diff === 'easy') {
+        const empty = board.map((v,i)=>v===''?i:null).filter(i=>i!==null);
+        idx = empty[Math.floor(Math.random()*empty.length)];
+      } else if (diff === 'normal') {
+        idx = normalAI();
+      } else {
+        idx = minimax(board, aiSymbol).index;
+      }
+      board[idx] = aiSymbol;
+      cells[idx].textContent = aiSymbol;
+      cells[idx].classList.add('disabled');
+      playClick();
+      if (checkEnd()) return;
+      turn = playerSymbol;
+      statusEl.textContent = `${turn}'s turn`;
+    }
+
+    function normalAI() {
+      for (let i=0; i<9; i++) {
+        if (!board[i]) {
+          board[i]=aiSymbol;
+          if (checkWinner(board, aiSymbol)) { board[i]=''; return i; }
+          board[i]='';
+        }
+      }
+      for (let i=0; i<9; i++) {
+        if (!board[i]) {
+          board[i]=playerSymbol;
+          if (checkWinner(board, playerSymbol)) { board[i]=''; return i; }
+          board[i]='';
+        }
+      }
+      const empty = board.map((v,i)=>v===''?i:null).filter(i=>i!==null);
+      return empty[Math.floor(Math.random()*empty.length)];
+    }
+
+    function checkWinner(b,p) {
+      const win = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      return win.some(w => w.every(i => b[i] === p));
+    }
+
+    function minimax(newBoard, player) {
+      const empty = newBoard.map((v,i)=>v===''?i:null).filter(v=>v!==null);
+      if (checkWinner(newBoard, playerSymbol)) return { score: -10 };
+      if (checkWinner(newBoard, aiSymbol)) return { score: 10 };
+      if (empty.length === 0) return { score: 0 };
+      const moves = [];
+      for (let i of empty) {
+        newBoard[i] = player;
+        let score = minimax(newBoard, player===aiSymbol?playerSymbol:aiSymbol).score;
+        moves.push({ index: i, score });
+        newBoard[i]='';
+      }
+      return player===aiSymbol
+        ? moves.reduce((a,b)=>a.score>b.score?a:b)
+        : moves.reduce((a,b)=>a.score<b.score?a:b);
+    }
+  </script>
+</body>
+</html>
